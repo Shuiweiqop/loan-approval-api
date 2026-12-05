@@ -55,6 +55,35 @@ public class LoanApplication {
         this.status = ApplicationStatus.DRAFT;
     }
 
+    public void submit() {
+        requireStatus(ApplicationStatus.DRAFT, ApplicationStatus.SUBMITTED);
+        this.status = ApplicationStatus.SUBMITTED;
+        this.submittedAt = Instant.now();
+    }
+
+    public void assign(User officer) {
+        requireStatus(ApplicationStatus.SUBMITTED, ApplicationStatus.UNDER_REVIEW);
+        this.officer = officer;
+        this.status = ApplicationStatus.UNDER_REVIEW;
+    }
+
+    public void approve() {
+        requireStatus(ApplicationStatus.UNDER_REVIEW, ApplicationStatus.APPROVED);
+        this.status = ApplicationStatus.APPROVED;
+    }
+
+    public void reject(String reason) {
+        requireStatus(ApplicationStatus.UNDER_REVIEW, ApplicationStatus.REJECTED);
+        this.rejectionReason = reason;
+        this.status = ApplicationStatus.REJECTED;
+    }
+
+    private void requireStatus(ApplicationStatus expected, ApplicationStatus target) {
+        if (this.status != expected) {
+            throw new InvalidStatusTransitionException(this.status, target);
+        }
+    }
+
     public Long getId() {
         return id;
     }
