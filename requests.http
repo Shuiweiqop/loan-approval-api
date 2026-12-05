@@ -1,0 +1,74 @@
+### Register a new applicant (expect 201)
+POST http://localhost:8081/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "ali@example.com",
+  "password": "password123"
+}
+
+### Register the same email again (expect 409)
+POST http://localhost:8081/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "ali@example.com",
+  "password": "password123"
+}
+
+### Invalid email and short password (expect 400)
+POST http://localhost:8081/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "not-an-email",
+  "password": "123"
+}
+
+### Try to register as OFFICER (role is ignored, still APPLICANT)
+POST http://localhost:8081/api/auth/register
+Content-Type: application/json
+
+{
+  "email": "sneaky@example.com",
+  "password": "password123",
+  "role": "OFFICER"
+}
+
+### Log in with the correct password (expect 200 + token)
+POST http://localhost:8081/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "ali@example.com",
+  "password": "password123"
+}
+
+### Log in with the wrong password (expect 401)
+POST http://localhost:8081/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "ali@example.com",
+  "password": "wrong-password"
+}
+
+### Log in with an unknown email (expect 401, same message)
+POST http://localhost:8081/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "nobody@example.com",
+  "password": "password123"
+}
+
+### Create a draft application (paste the token from the login response)
+POST http://localhost:8081/api/applications
+Content-Type: application/json
+Authorization: Bearer PASTE_TOKEN_HERE
+
+{
+  "productId": 1,
+  "amount": 20000,
+  "tenureMonths": 24
+}
