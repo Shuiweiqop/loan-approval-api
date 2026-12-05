@@ -61,3 +61,14 @@ Content-Type: application/json
   "email": "nobody@example.com",
   "password": "password123"
 }
+
+### Create a draft application (paste the token from the login response)
+POST http://localhost:8081/api/applications
+Content-Type: application/json
+Authorization: Bearer PASTE_TOKEN_HERE
+
+{
+  "productId": 1,
+  "amount": 20000,
+  "tenureMonths": 24
+}

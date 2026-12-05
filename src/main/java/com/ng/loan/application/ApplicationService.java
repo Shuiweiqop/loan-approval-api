@@ -4,6 +4,7 @@ import com.ng.loan.product.LoanProduct;
 import com.ng.loan.product.LoanProductRepository;
 import com.ng.loan.user.User;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class ApplicationService {
@@ -17,6 +18,7 @@ public class ApplicationService {
         this.productRepository = productRepository;
     }
 
+    @Transactional
     public LoanApplication createDraft(User applicant, CreateApplicationRequest request) {
         LoanProduct product = productRepository.findById(request.productId())
                 .orElseThrow(() -> new InvalidApplicationException("Product not found"));
