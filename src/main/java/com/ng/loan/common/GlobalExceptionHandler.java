@@ -3,6 +3,7 @@ package com.ng.loan.common;
 import com.ng.loan.application.InvalidApplicationException;
 import com.ng.loan.application.InvalidStatusTransitionException;
 import com.ng.loan.auth.EmailAlreadyUsedException;
+import com.ng.loan.auth.InvalidCredentialsException;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -35,6 +36,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler({EmailAlreadyUsedException.class, InvalidStatusTransitionException.class})
     @ResponseStatus(HttpStatus.CONFLICT)
     public Map<String, String> handleConflict(RuntimeException ex) {
+        return Map.of("message", ex.getMessage());
+    }
+
+    @ExceptionHandler(InvalidCredentialsException.class)
+    @ResponseStatus(HttpStatus.UNAUTHORIZED)
+    public Map<String, String> handleInvalidCredentials(InvalidCredentialsException ex) {
         return Map.of("message", ex.getMessage());
     }
 }

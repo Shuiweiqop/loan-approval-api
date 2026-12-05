@@ -34,3 +34,30 @@ Content-Type: application/json
   "password": "password123",
   "role": "OFFICER"
 }
+
+### Log in with the correct password (expect 200 + token)
+POST http://localhost:8081/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "ali@example.com",
+  "password": "password123"
+}
+
+### Log in with the wrong password (expect 401)
+POST http://localhost:8081/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "ali@example.com",
+  "password": "wrong-password"
+}
+
+### Log in with an unknown email (expect 401, same message)
+POST http://localhost:8081/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "nobody@example.com",
+  "password": "password123"
+}
