@@ -72,3 +72,32 @@ Authorization: Bearer PASTE_TOKEN_HERE
   "amount": 20000,
   "tenureMonths": 24
 }
+
+### List my applications (applicant) or all applications (officer)
+GET http://localhost:8081/api/applications
+Authorization: Bearer PASTE_TOKEN_HERE
+
+### Submit a draft
+POST http://localhost:8081/api/applications/1/submit
+Authorization: Bearer PASTE_TOKEN_HERE
+
+### Officer: take an application for review
+POST http://localhost:8081/api/applications/1/assign
+Authorization: Bearer PASTE_OFFICER_TOKEN_HERE
+
+### Officer: approve
+POST http://localhost:8081/api/applications/1/approve
+Authorization: Bearer PASTE_OFFICER_TOKEN_HERE
+
+### Officer: reject with a reason
+POST http://localhost:8081/api/applications/1/reject
+Content-Type: application/json
+Authorization: Bearer PASTE_OFFICER_TOKEN_HERE
+
+{
+  "reason": "Income does not meet the minimum requirement"
+}
+
+### Repayment schedule of an approved application
+GET http://localhost:8081/api/applications/1/schedule
+Authorization: Bearer PASTE_TOKEN_HERE
