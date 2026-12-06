@@ -88,4 +88,15 @@ class ApplicationServiceTest {
                 new CreateApplicationRequest(99L, new BigDecimal("20000"), 24)))
                 .isInstanceOf(InvalidApplicationException.class);
     }
+
+    @Test
+    void get_returns404_forApplicant_whenNotOwner_withoutLoadingTheRow() {
+        when(applicationRepository.findWithDetailsByIdAndApplicantId(99L, applicant.getId()))
+                .thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.get(applicant, 99L))
+                .isInstanceOf(ApplicationNotFoundException.class);
+
+        verify(applicationRepository, never()).findWithDetailsById(any());
+    }
 }

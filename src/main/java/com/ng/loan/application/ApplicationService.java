@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class ApplicationService {
@@ -144,14 +145,12 @@ public class ApplicationService {
         auditLogRepository.save(new AuditLog(application, actor, from, application.getStatus(), note));
     }
 
-    // Applicants can only see their own applications. Someone else's ID returns 404, not 403,
-    // so the existence of the ID is not revealed.
+    // Applicants can only see their own applications. The filter is in the query itself, and
+    // someone else's ID returns 404, not 403, so the existence of the ID is not revealed.
     private LoanApplication findVisible(User user, Long id) {
-        LoanApplication application = applicationRepository.findWithDetailsById(id)
-                .orElseThrow(() -> new ApplicationNotFoundException(id));
-        if (user.getRole() == Role.APPLICANT && !application.isOwnedBy(user)) {
-            throw new ApplicationNotFoundException(id);
-        }
-        return application;
+        Optional<LoanApplication> found = user.getRole() == Role.APPLICANT
+                ? applicationRepository.findWithDetailsByIdAndApplicantId(id, user.getId())
+                : applicationRepository.findWithDetailsById(id);
+        return found.orElseThrow(() -> new ApplicationNotFoundException(id));
     }
 }
