@@ -67,20 +67,32 @@ public class LoanApplication {
         this.status = ApplicationStatus.UNDER_REVIEW;
     }
 
-    public void approve() {
+    public void approve(User officer) {
         requireStatus(ApplicationStatus.UNDER_REVIEW, ApplicationStatus.APPROVED);
+        requireAssignedOfficer(officer);
         this.status = ApplicationStatus.APPROVED;
     }
 
-    public void reject(String reason) {
+    public void reject(User officer, String reason) {
         requireStatus(ApplicationStatus.UNDER_REVIEW, ApplicationStatus.REJECTED);
+        requireAssignedOfficer(officer);
         this.rejectionReason = reason;
         this.status = ApplicationStatus.REJECTED;
+    }
+
+    public boolean isOwnedBy(User user) {
+        return this.applicant.getId().equals(user.getId());
     }
 
     private void requireStatus(ApplicationStatus expected, ApplicationStatus target) {
         if (this.status != expected) {
             throw new InvalidStatusTransitionException(this.status, target);
+        }
+    }
+
+    private void requireAssignedOfficer(User officer) {
+        if (this.officer == null || !this.officer.getId().equals(officer.getId())) {
+            throw new NotAssignedOfficerException();
         }
     }
 

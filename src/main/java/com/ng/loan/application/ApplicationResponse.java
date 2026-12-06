@@ -7,9 +7,13 @@ public record ApplicationResponse(
         Long id,
         Long productId,
         String productName,
+        String applicantEmail,
         BigDecimal amount,
         Integer tenureMonths,
         ApplicationStatus status,
+        Long officerId,
+        String rejectionReason,
+        Instant createdAt,
         Instant submittedAt
 ) {
 
@@ -18,9 +22,13 @@ public record ApplicationResponse(
                 app.getId(),
                 app.getProduct().getId(),
                 app.getProduct().getName(),
+                app.getApplicant().getEmail(),
                 app.getAmount(),
                 app.getTenureMonths(),
                 app.getStatus(),
+                app.getOfficer() == null ? null : app.getOfficer().getId(),
+                app.getRejectionReason(),
+                app.getCreatedAt(),
                 app.getSubmittedAt()
         );
     }
