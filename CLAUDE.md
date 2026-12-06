@@ -10,7 +10,31 @@ The specs are the source of truth. Read them before implementing a feature:
 - `docs/requirements.md`: roles, user stories US-01..US-09 with acceptance criteria (exact HTTP status codes), and what is out of scope.
 - `docs/design.md`: tech stack, data model, state machine, API table, and error-response rules.
 
-The repo is at an early stage: only the application class, a context-load test, and the first Flyway migration exist. The planned stack (Spring Security + JWT, a React/Vite frontend, Docker on Render, Neon PostgreSQL, GitHub Actions) is not in place yet. Spring Security is not yet in `pom.xml`.
+All user stories US-01..US-09 are implemented and deployed. `README.md` has the live URLs, demo accounts, architecture diagram and design decisions; keep it in sync when behavior changes.
+
+- API: https://loan-approval-api-i5iu.onrender.com (Render, Docker, free tier, sleeps when idle; `GET /api/health` wakes it)
+- Frontend: https://loan-approval-web.vercel.app, separate repo `Shuiweiqop/loan-approval-web` (React, TypeScript, Vite, Tailwind)
+- Database: Neon PostgreSQL (direct connection, not the pooler, because Flyway needs advisory locks)
+
+## Code layout
+
+Package by feature under `com.ng.loan` (main class `LoanApiApplication`):
+
+- `auth`: register, login, `TokenService` (HS256 JWT, claims `sub`=user id and `role`, 60 min), `CurrentUserService` (user from the `Jwt`)
+- `user`: `User`, `Role` (APPLICANT, OFFICER)
+- `product`: `LoanProduct` (read-only, seeded), `GET /api/products`
+- `application`: `LoanApplication` entity with the state machine methods, `ApplicationService`, `ApplicationController`, request/response records, domain exceptions
+- `repayment`: `RepaymentCalculator` (amortization) and `RepaymentInstallment`
+- `audit`: `AuditLog`, one row per status change
+- `config`: `SecurityConfig` (stateless, CSRF off, OAuth2 resource server JWT, CORS, `@EnableMethodSecurity`)
+- `common`: `GlobalExceptionHandler`, `HealthController`
+
+Conventions:
+- Business rules for transitions live in the entity (`submit`, `assign`, `approve`, `reject`), not in the controller or service. The service loads, calls the entity method, and writes the audit log in the same `@Transactional` method.
+- Controllers return response records (`ApplicationResponse.from(...)`), never entities.
+- Roles are checked with `@PreAuthorize("hasRole('...')")`; ownership and assigned-officer checks are in the service and entity.
+- Each domain exception maps to one status in `GlobalExceptionHandler`. A new exception that is not mapped becomes a 500, so add the mapping with it.
+- Repository methods that feed responses use `@EntityGraph` to load `product` and `applicant`; `spring.jpa.open-in-view=false`, so lazy associations must be loaded inside the transaction.
 
 ## Commands
 
@@ -19,26 +43,39 @@ Java 21, Spring Boot 4.2, Maven wrapper. On Windows use `mvnw.cmd` (or `./mvnw` 
 ```
 ./mvnw spring-boot:run                                   # run on port 8081
 ./mvnw test                                              # all tests
-./mvnw test -Dtest=LoanApplicationTests                  # one test class
-./mvnw test -Dtest=LoanApplicationTests#contextLoads     # one test method
+./mvnw test -Dtest=ApplicationServiceTest                # one test class
+./mvnw test -Dtest=LoanApiApplicationTests#contextLoads  # one test method
 ./mvnw clean package                                     # build jar
 ```
 
-H2 console is enabled at `http://localhost:8081/h2-console` (JDBC URL `jdbc:h2:mem:loan`).
+H2 console is enabled at `http://localhost:8081/h2-console` (JDBC URL `jdbc:h2:mem:loan`). `requests.http` has manual requests for IntelliJ's HTTP client.
+
+Tests: `LoanApplicationTest` (state machine, plain unit tests), `ApplicationServiceTest` (Mockito), `RepaymentCalculatorTest`, `LoanApiApplicationTests` (context loads and all migrations apply on H2).
+
+## Deployment and workflow
+
+- One feature branch and one PR per change into `main`. GitHub Actions (`.github/workflows/ci.yml`) runs `./mvnw -B test` on every PR. Merging to `main` auto-deploys to Render.
+- Production runs with the `prod` profile (`application-prod.properties`) and reads `DATABASE_URL`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `JWT_SECRET` and `CORS_ALLOWED_ORIGINS` from Render environment variables. `JWT_SECRET` has no default in prod on purpose.
+- The repo is public. Never put secrets in code, properties files, commits or `requests.http`.
+- Demo accounts (seeded by migration, documented in README): officer `officer@loan-demo.com` (V4), applicant `demo@loan-demo.com` (V7).
 
 ## Persistence
 
 - Schema is owned by Flyway (`src/main/resources/db/migration/V<n>__*.sql`). `spring.jpa.hibernate.ddl-auto=validate`, so JPA entities must match the migrations exactly; change the schema only by adding a new migration, never by editing an applied one.
 - Local and test runs use in-memory H2 in `MODE=PostgreSQL`; production is PostgreSQL. Write SQL that works in both (e.g. `GENERATED BY DEFAULT AS IDENTITY`).
 - Money is `DECIMAL` in SQL and `BigDecimal` in Java. Never use floating-point types for money.
-- `V1__create_users_and_loan_products.sql` currently contains `________` fill-in-the-blank placeholders (with hints in Chinese comments). The app will not start until they are filled. This appears to be a learning exercise for the user, so ask before filling them in.
+- Migrations so far: V1 users and loan_products, V2 seed products, V3 loan_applications, V4 demo officer, V5 repayment_schedules, V6 audit_logs, V7 demo applicant. The next one is V8. Production has already applied V1 to V7.
+- Seed migrations must be safe when the row already exists in production (use `WHERE NOT EXISTS`, as V7 does).
+- Columns filled by a database default (`created_at`) are mapped `insertable = false, updatable = false`; add `@Generated` when the value must be returned right after an insert.
+- Money math uses `MathContext.DECIMAL128` for intermediate steps, rounds to cents with `HALF_UP` only at the end, and compares with `compareTo`, not `equals`.
 
 ## Domain rules that span layers
 
 - Application state machine: `DRAFT -> SUBMITTED -> UNDER_REVIEW -> APPROVED | REJECTED`. APPROVED and REJECTED are terminal. Any other transition returns 409. A rejected applicant creates a new application rather than reusing the old one.
 - Status changes happen only through action endpoints (`POST /api/applications/{id}/submit|assign|approve|reject`), never through PUT/PATCH on a status field.
-- `loan_applications.version` is used for optimistic locking, so two officers assigning the same application at once get one success and one 409.
-- Ownership: an applicant asking for another applicant's application gets 404, not 403. Enforce "own only" in the repository query, not just after loading.
+- `loan_applications.version` is used for optimistic locking (`@Version`), so two officers assigning the same application at once get one success and one 409 (`ObjectOptimisticLockingFailureException` is mapped in `GlobalExceptionHandler`).
+- Ownership: an applicant asking for another applicant's application gets 404, not 403. Enforce "own only" in the repository query, not just after loading (`findWithDetailsByIdAndApplicantId` for single reads, `findByApplicantId...` for lists).
 - A non-assigned officer acting on an application gets 403.
-- Login failure returns 401 with the same message, "Invalid email or password", whether the email or the password is wrong. Passwords are BCrypt hashes. Officers are seeded by migration; self-registration always creates APPLICANT.
+- Login failure returns 401 with the same message, "Invalid email or password", whether the email or the password is wrong. Passwords are BCrypt hashes. Officers are seeded by migration; self-registration always creates APPLICANT. A duplicate email returns 409, including when two registrations race (the UNIQUE constraint violation is caught in `AuthService`).
 - Draft amount and tenure must be within the chosen loan product's min/max limits (400 otherwise). Loan products are seeded by migration.
+- Approving an application creates the repayment schedule (first due date one month after approval; the last installment absorbs rounding) and the audit entry in the same transaction. The schedule is only available for APPROVED applications (409 otherwise).
