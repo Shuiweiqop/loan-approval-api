@@ -101,3 +101,7 @@ Authorization: Bearer PASTE_OFFICER_TOKEN_HERE
 ### Repayment schedule of an approved application
 GET http://localhost:8081/api/applications/1/schedule
 Authorization: Bearer PASTE_TOKEN_HERE
+
+### Status history (audit log) of an application
+GET http://localhost:8081/api/applications/1/history
+Authorization: Bearer PASTE_TOKEN_HERE

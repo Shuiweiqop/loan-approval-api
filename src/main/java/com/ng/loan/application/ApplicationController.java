@@ -1,5 +1,6 @@
 package com.ng.loan.application;
 
+import com.ng.loan.audit.AuditLogResponse;
 import com.ng.loan.auth.CurrentUserService;
 import com.ng.loan.repayment.InstallmentResponse;
 import com.ng.loan.user.User;
@@ -92,6 +93,14 @@ public class ApplicationController {
         User user = currentUserService.from(jwt);
         return applicationService.schedule(user, id).stream()
                 .map(InstallmentResponse::from)
+                .toList();
+    }
+
+    @GetMapping("/{id}/history")
+    public List<AuditLogResponse> history(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        User user = currentUserService.from(jwt);
+        return applicationService.history(user, id).stream()
+                .map(AuditLogResponse::from)
                 .toList();
     }
 }
