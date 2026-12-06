@@ -2,11 +2,15 @@ package com.ng.loan.application;
 
 import com.ng.loan.product.LoanProduct;
 import com.ng.loan.product.LoanProductRepository;
+import com.ng.loan.repayment.RepaymentCalculator;
+import com.ng.loan.repayment.RepaymentInstallment;
+import com.ng.loan.repayment.RepaymentInstallmentRepository;
 import com.ng.loan.user.Role;
 import com.ng.loan.user.User;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
 import java.util.List;
 
 @Service
@@ -14,11 +18,17 @@ public class ApplicationService {
 
     private final LoanApplicationRepository applicationRepository;
     private final LoanProductRepository productRepository;
+    private final RepaymentInstallmentRepository installmentRepository;
+    private final RepaymentCalculator repaymentCalculator;
 
     public ApplicationService(LoanApplicationRepository applicationRepository,
-                              LoanProductRepository productRepository) {
+                              LoanProductRepository productRepository,
+                              RepaymentInstallmentRepository installmentRepository,
+                              RepaymentCalculator repaymentCalculator) {
         this.applicationRepository = applicationRepository;
         this.productRepository = productRepository;
+        this.installmentRepository = installmentRepository;
+        this.repaymentCalculator = repaymentCalculator;
     }
 
     @Transactional
@@ -74,11 +84,32 @@ public class ApplicationService {
         return application;
     }
 
+    // Approval and schedule creation run in one transaction: if saving the schedule fails,
+    // the approval is rolled back too, so there is never an APPROVED loan without a schedule.
     @Transactional
     public LoanApplication approve(User officer, Long id) {
         LoanApplication application = findVisible(officer, id);
         application.approve(officer);
+
+        List<RepaymentInstallment> schedule = repaymentCalculator.calculate(
+                        application.getAmount(),
+                        application.getProduct().getAnnualInterestRate(),
+                        application.getTenureMonths(),
+                        LocalDate.now().plusMonths(1))
+                .stream()
+                .map(row -> new RepaymentInstallment(application, row))
+                .toList();
+        installmentRepository.saveAll(schedule);
         return application;
+    }
+
+    @Transactional(readOnly = true)
+    public List<RepaymentInstallment> schedule(User user, Long id) {
+        LoanApplication application = findVisible(user, id);
+        if (application.getStatus() != ApplicationStatus.APPROVED) {
+            throw new ScheduleNotAvailableException(id, application.getStatus());
+        }
+        return installmentRepository.findByApplicationIdOrderByInstallmentNumber(id);
     }
 
     @Transactional

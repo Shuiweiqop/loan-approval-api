@@ -2,6 +2,8 @@ package com.ng.loan.application;
 
 import com.ng.loan.product.LoanProduct;
 import com.ng.loan.product.LoanProductRepository;
+import com.ng.loan.repayment.RepaymentCalculator;
+import com.ng.loan.repayment.RepaymentInstallmentRepository;
 import com.ng.loan.user.Role;
 import com.ng.loan.user.User;
 import org.junit.jupiter.api.BeforeEach;
@@ -27,6 +29,12 @@ class ApplicationServiceTest {
 
     @Mock
     private LoanProductRepository productRepository;
+
+    @Mock
+    private RepaymentInstallmentRepository installmentRepository;
+
+    @Mock
+    private RepaymentCalculator repaymentCalculator;
 
     @InjectMocks
     private ApplicationService service;

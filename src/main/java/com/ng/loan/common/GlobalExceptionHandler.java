@@ -4,6 +4,7 @@ import com.ng.loan.application.ApplicationNotFoundException;
 import com.ng.loan.application.InvalidApplicationException;
 import com.ng.loan.application.InvalidStatusTransitionException;
 import com.ng.loan.application.NotAssignedOfficerException;
+import com.ng.loan.application.ScheduleNotAvailableException;
 import com.ng.loan.auth.EmailAlreadyUsedException;
 import com.ng.loan.auth.InvalidCredentialsException;
 import org.springframework.http.HttpStatus;
@@ -36,7 +37,8 @@ public class GlobalExceptionHandler {
         return Map.of("message", ex.getMessage());
     }
 
-    @ExceptionHandler({EmailAlreadyUsedException.class, InvalidStatusTransitionException.class})
+    @ExceptionHandler({EmailAlreadyUsedException.class, InvalidStatusTransitionException.class,
+            ScheduleNotAvailableException.class})
     @ResponseStatus(HttpStatus.CONFLICT)
     public Map<String, String> handleConflict(RuntimeException ex) {
         return Map.of("message", ex.getMessage());

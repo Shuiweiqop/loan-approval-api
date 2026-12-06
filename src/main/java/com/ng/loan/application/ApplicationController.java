@@ -1,6 +1,7 @@
 package com.ng.loan.application;
 
 import com.ng.loan.auth.CurrentUserService;
+import com.ng.loan.repayment.InstallmentResponse;
 import com.ng.loan.user.User;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -84,5 +85,13 @@ public class ApplicationController {
                                       @Valid @RequestBody RejectRequest request) {
         User officer = currentUserService.from(jwt);
         return ApplicationResponse.from(applicationService.reject(officer, id, request.reason()));
+    }
+
+    @GetMapping("/{id}/schedule")
+    public List<InstallmentResponse> schedule(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
+        User user = currentUserService.from(jwt);
+        return applicationService.schedule(user, id).stream()
+                .map(InstallmentResponse::from)
+                .toList();
     }
 }
