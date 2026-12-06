@@ -14,6 +14,11 @@ public interface LoanApplicationRepository extends JpaRepository<LoanApplication
     @EntityGraph(attributePaths = {"product", "applicant"})
     Optional<LoanApplication> findWithDetailsById(Long id);
 
+    // Applicants only: the ownership check is part of the WHERE clause, so another
+    // applicant's row is never loaded at all.
+    @EntityGraph(attributePaths = {"product", "applicant"})
+    Optional<LoanApplication> findWithDetailsByIdAndApplicantId(Long id, Long applicantId);
+
     @EntityGraph(attributePaths = {"product", "applicant"})
     List<LoanApplication> findByApplicantIdOrderByCreatedAtDesc(Long applicantId);
 

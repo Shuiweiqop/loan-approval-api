@@ -3,6 +3,7 @@ package com.ng.loan.application;
 import com.ng.loan.product.LoanProduct;
 import com.ng.loan.user.User;
 import jakarta.persistence.*;
+import org.hibernate.annotations.Generated;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -38,6 +39,9 @@ public class LoanApplication {
     @Version
     private Long version;
 
+    // Filled by the database default. @Generated makes Hibernate read it back after the
+    // INSERT, otherwise the create response would return createdAt = null.
+    @Generated
     @Column(insertable = false, updatable = false)
     private Instant createdAt;
 

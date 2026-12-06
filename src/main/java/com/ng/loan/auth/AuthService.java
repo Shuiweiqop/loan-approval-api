@@ -1,5 +1,6 @@
 package com.ng.loan.auth;
 
+import org.springframework.dao.DataIntegrityViolationException;
 import com.ng.loan.user.Role;
 import com.ng.loan.user.User;
 import com.ng.loan.user.UserRepository;
@@ -26,7 +27,13 @@ public class AuthService {
         }
         String hashed = passwordEncoder.encode(request.password());
         User user = new User(request.email(), hashed, Role.APPLICANT);
-        return userRepository.save(user);
+        try {
+            // Two requests with the same new email can both pass existsByEmail.
+            // The UNIQUE constraint stops the second insert; report it as 409, not 500.
+            return userRepository.saveAndFlush(user);
+        } catch (DataIntegrityViolationException e) {
+            throw new EmailAlreadyUsedException(request.email());
+        }
     }
 
     public LoginResponse login(LoginRequest request) {
