@@ -1,5 +1,7 @@
 package com.ng.loan.application;
 
+import com.ng.loan.audit.AuditLog;
+import com.ng.loan.audit.AuditLogRepository;
 import com.ng.loan.product.LoanProduct;
 import com.ng.loan.product.LoanProductRepository;
 import com.ng.loan.repayment.RepaymentCalculator;
@@ -20,15 +22,18 @@ public class ApplicationService {
     private final LoanProductRepository productRepository;
     private final RepaymentInstallmentRepository installmentRepository;
     private final RepaymentCalculator repaymentCalculator;
+    private final AuditLogRepository auditLogRepository;
 
     public ApplicationService(LoanApplicationRepository applicationRepository,
                               LoanProductRepository productRepository,
                               RepaymentInstallmentRepository installmentRepository,
-                              RepaymentCalculator repaymentCalculator) {
+                              RepaymentCalculator repaymentCalculator,
+                              AuditLogRepository auditLogRepository) {
         this.applicationRepository = applicationRepository;
         this.productRepository = productRepository;
         this.installmentRepository = installmentRepository;
         this.repaymentCalculator = repaymentCalculator;
+        this.auditLogRepository = auditLogRepository;
     }
 
     @Transactional
@@ -48,9 +53,10 @@ public class ApplicationService {
                     + product.getMinTenureMonths() + " and " + product.getMaxTenureMonths() + " months");
         }
 
-        LoanApplication application = new LoanApplication(
-                applicant, product, request.amount(), request.tenureMonths());
-        return applicationRepository.save(application);
+        LoanApplication application = applicationRepository.save(new LoanApplication(
+                applicant, product, request.amount(), request.tenureMonths()));
+        logTransition(application, applicant, null, null);
+        return application;
     }
 
     @Transactional(readOnly = true)
@@ -73,14 +79,18 @@ public class ApplicationService {
     @Transactional
     public LoanApplication submit(User applicant, Long id) {
         LoanApplication application = findVisible(applicant, id);
+        ApplicationStatus from = application.getStatus();
         application.submit();
+        logTransition(application, applicant, from, null);
         return application;
     }
 
     @Transactional
     public LoanApplication assign(User officer, Long id) {
         LoanApplication application = findVisible(officer, id);
+        ApplicationStatus from = application.getStatus();
         application.assign(officer);
+        logTransition(application, officer, from, null);
         return application;
     }
 
@@ -89,7 +99,9 @@ public class ApplicationService {
     @Transactional
     public LoanApplication approve(User officer, Long id) {
         LoanApplication application = findVisible(officer, id);
+        ApplicationStatus from = application.getStatus();
         application.approve(officer);
+        logTransition(application, officer, from, null);
 
         List<RepaymentInstallment> schedule = repaymentCalculator.calculate(
                         application.getAmount(),
@@ -115,8 +127,21 @@ public class ApplicationService {
     @Transactional
     public LoanApplication reject(User officer, Long id, String reason) {
         LoanApplication application = findVisible(officer, id);
+        ApplicationStatus from = application.getStatus();
         application.reject(officer, reason);
+        logTransition(application, officer, from, reason);
         return application;
+    }
+
+    @Transactional(readOnly = true)
+    public List<AuditLog> history(User user, Long id) {
+        findVisible(user, id);
+        return auditLogRepository.findByApplicationIdOrderByIdAsc(id);
+    }
+
+    // Written in the same transaction as the status change, so a change is never saved without its log entry.
+    private void logTransition(LoanApplication application, User actor, ApplicationStatus from, String note) {
+        auditLogRepository.save(new AuditLog(application, actor, from, application.getStatus(), note));
     }
 
     // Applicants can only see their own applications. Someone else's ID returns 404, not 403,
